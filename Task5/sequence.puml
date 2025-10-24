@@ -1,0 +1,45 @@
+@startuml MES
+
+title Диаграмма последовательности действий
+
+actor "Оператор" as Operator
+participant "MES" as MES
+participant "MES API" as MES_API
+participant "Redis" as Redis
+participant "PostgreSQL" as DB
+
+== Получение списка заказов (Cache-Aside Pattern) ==
+
+Operator -> MES: Открывает дашборд
+MES -> MES_API: Запрос на получение списка заказов
+
+MES_API -> Redis: Запрос на получение списка заказов из кеша
+
+alt Cache Hit
+    Redis --> MES_API: Возвращает заказы из кеша
+    MES_API --> MES: Возвращает список заказов
+    MES --> Operator: Показывает список заказов
+
+else Cache Miss
+    Redis --> MES_API: Возвращает "Cache miss"
+    MES_API -> DB: Запрос на получение списка заказов
+    DB --> MES_API: Возвращает список заказов
+    MES_API -> Redis: Записывает список заказов в кеш
+    MES_API --> MES: Возвращает список заказов
+    MES --> Operator: Показывает список заказов
+end
+
+== Обновление данных заказа (Cache Invalidation) ==
+
+Operator -> MES: Изменяет статус заказа <id>
+MES -> MES_API: Запрос на изменение статуса заказа <id>
+
+MES_API -> DB: Запрос на изменение статуса заказа <id>
+DB --> MES_API: Сообщение об успешном обновлении
+
+MES_API -> Redis: Очистка кеша
+
+MES_API --> MES: Сообщение об успешном обновлении
+MES --> Operator: Сообщение об успешном обновлении
+
+@enduml
